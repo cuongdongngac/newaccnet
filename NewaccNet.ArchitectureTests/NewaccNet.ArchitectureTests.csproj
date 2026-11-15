@@ -25,7 +25,9 @@
     <ProjectReference Include="..\NewaccNet.Office\NewaccNet.Office.csproj" />
     <ProjectReference Include="..\NewaccNet.Agent\NewaccNet.Agent.csproj" />
     <ProjectReference Include="..\NewaccNet.AI\NewaccNet.AI.csproj" />
+    <ProjectReference Include="..\NewaccNet.AI.Platform\NewaccNet.AI.Platform.csproj" />
     <ProjectReference Include="..\NewaccNet.TaxInvoice\NewaccNet.TaxInvoice.csproj" />
+    <ProjectReference Include="..\NewaccNet.Plugin.Sample\NewaccNet.Plugin.Sample.csproj" />
   </ItemGroup>
 
 </Project>
