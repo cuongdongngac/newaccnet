@@ -34,6 +34,17 @@ namespace NewaccNet.Core.Posting
         /// Bất đồng bộ: Lưu một lô chứng từ.
         /// </summary>
         Task<PostingResult> PostBatchAsync(IReadOnlyList<JournalVoucherEntity> vouchers, IReadOnlyList<JournalVoucherEntity>? deletedVouchers = null, CancellationToken ct = default);
+
+        /// <summary>
+        /// Chuyển đổi trạng thái Ghi sổ (Bookflag = true) hoặc Bỏ ghi sổ (Bookflag = false) cho chứng từ.
+        /// Khi Ghi sổ (targetBookflag = true), bắt buộc phải vượt qua VoucherValidator (cân Nợ=Có, kỳ chưa khóa).
+        /// </summary>
+        PostingResult SetBookflag(int voucherId, bool targetBookflag);
+
+        /// <summary>
+        /// Bất đồng bộ: Chuyển đổi trạng thái Ghi sổ hoặc Bỏ ghi sổ.
+        /// </summary>
+        Task<PostingResult> SetBookflagAsync(int voucherId, bool targetBookflag, CancellationToken ct = default);
     }
 
     public class VoucherPostingService : IVoucherPostingService
@@ -134,6 +145,83 @@ namespace NewaccNet.Core.Posting
         public Task<PostingResult> PostBatchAsync(IReadOnlyList<JournalVoucherEntity> vouchers, IReadOnlyList<JournalVoucherEntity>? deletedVouchers = null, CancellationToken ct = default)
         {
             return Task.Run(() => PostBatch(vouchers, deletedVouchers), ct);
+        }
+
+        public PostingResult SetBookflag(int voucherId, bool targetBookflag)
+        {
+            var result = new PostingResult();
+            if (voucherId <= 0)
+            {
+                result.Success = false;
+                result.ErrorMessage = "Mã chứng từ không hợp lệ.";
+                return result;
+            }
+
+            try
+            {
+                using var adapter = AppDataAccessAdapter.Create();
+                var prefetch = new PrefetchPath2((int)DataAccess.EntityType.JournalVoucherEntity);
+                prefetch.Add(JournalVoucherEntity.PrefetchPathJournalEntries);
+                var voucher = new JournalVoucherEntity(voucherId);
+
+                if (!adapter.FetchEntity(voucher, prefetch))
+                {
+                    result.Success = false;
+                    result.ErrorMessage = $"Không tìm thấy chứng từ có mã ID {voucherId}.";
+                    return result;
+                }
+
+                if (voucher.Bookflag == targetBookflag)
+                {
+                    result.Success = true;
+                    result.VoucherId = voucher.Id;
+                    result.VoucherNo = voucher.VoucherNo ?? string.Empty;
+                    return result;
+                }
+
+                // Nếu muốn Ghi sổ (targetBookflag = true): Bắt buộc kiểm tra qua VoucherValidator (cân Nợ=Có, ngày chưa khóa)
+                if (targetBookflag)
+                {
+                    voucher.Bookflag = true;
+                    var issues = _validator.ValidateEntity(voucher);
+                    var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
+                    if (errors.Count > 0)
+                    {
+                        result.Success = false;
+                        result.Issues = issues;
+                        result.ErrorMessage = "Chứng từ chưa đủ điều kiện Ghi sổ:\n" + string.Join("\n", errors.Select(e => $"• {e.Message}"));
+                        return result;
+                    }
+                }
+                else
+                {
+                    voucher.Bookflag = false;
+                }
+
+                bool saved = adapter.SaveEntity(voucher, refetchAfterSave: false, recurse: false);
+                if (!saved)
+                {
+                    result.Success = false;
+                    result.ErrorMessage = "Không thể cập nhật trạng thái Ghi sổ của chứng từ.";
+                    return result;
+                }
+
+                result.Success = true;
+                result.VoucherId = voucher.Id;
+                result.VoucherNo = voucher.VoucherNo ?? string.Empty;
+                return result;
+            }
+            catch (Exception ex)
+            {
+                result.Success = false;
+                result.ErrorMessage = "Lỗi khi cập nhật trạng thái ghi sổ: " + ex.Message;
+                return result;
+            }
+        }
+
+        public Task<PostingResult> SetBookflagAsync(int voucherId, bool targetBookflag, CancellationToken ct = default)
+        {
+            return Task.Run(() => SetBookflag(voucherId, targetBookflag), ct);
         }
 
         /// <summary>

@@ -238,5 +238,25 @@ namespace NewaccNet.ArchitectureTests
             Assert.True(voucherId == 0);
             Assert.False(string.IsNullOrWhiteSpace(errorMsg));
         }
+
+        [Fact]
+        public void SetBookflag_WhenVoucherIdInvalid_ShouldReturnError()
+        {
+            var postingService = new VoucherPostingService();
+            var result = postingService.SetBookflag(-1, true);
+
+            Assert.False(result.Success);
+            Assert.Contains("không hợp lệ", result.ErrorMessage);
+        }
+
+        [Fact]
+        public void SetBookflag_WhenVoucherNotFound_ShouldReturnError()
+        {
+            var postingService = new VoucherPostingService();
+            var result = postingService.SetBookflag(99999999, false);
+
+            Assert.False(result.Success);
+            Assert.False(string.IsNullOrWhiteSpace(result.ErrorMessage));
+        }
     }
 }

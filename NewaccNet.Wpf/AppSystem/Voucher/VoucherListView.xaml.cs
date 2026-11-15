@@ -244,27 +244,100 @@ namespace NewaccNet.Wpf.AppSystem.Voucher
             }
         }
 
+        private void BtnTogglePost_Click(object sender, RoutedEventArgs e)
+        {
+            var selected = gridControl.SelectedItem as VoucherListDto;
+            if (selected == null)
+            {
+                MessageBox.Show("Vui lòng chọn một chứng từ trên danh sách để thực hiện.", "Chưa chọn chứng từ", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var postingService = new NewaccNet.Core.Posting.VoucherPostingService();
+
+            if (selected.Bookflag)
+            {
+                // BỎ GHI SỔ
+                var ask = MessageBox.Show(
+                    $"Chứng từ '{selected.VoucherNo}' hiện đang GHI SỔ cái.\n\n" +
+                    "Bạn có chắc chắn muốn BỎ GHI SỔ chứng từ này không?\n" +
+                    "(Chứng từ sẽ chuyển sang trạng thái Chưa ghi sổ để có thể sửa hoặc xóa)",
+                    "Xác nhận Bỏ ghi sổ",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (ask != MessageBoxResult.Yes) return;
+
+                var res = postingService.SetBookflag(selected.Id, false);
+                if (!res.Success)
+                {
+                    MessageBox.Show(res.ErrorMessage, "Lỗi Bỏ ghi sổ", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                selected.Bookflag = false;
+                gridControl.RefreshData();
+                MessageBox.Show($"Đã BỎ GHI SỔ thành công chứng từ '{selected.VoucherNo}'.", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            else
+            {
+                // GHI SỔ
+                var ask = MessageBox.Show(
+                    $"Chứng từ '{selected.VoucherNo}' hiện ĐANG CHƯA GHI SỔ.\n\n" +
+                    "Bạn có muốn GHI SỔ cái cho chứng từ này không?\n" +
+                    "(Hệ thống sẽ kiểm tra cân đối Nợ = Có trước khi ghi sổ)",
+                    "Xác nhận Ghi sổ",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (ask != MessageBoxResult.Yes) return;
+
+                var res = postingService.SetBookflag(selected.Id, true);
+                if (!res.Success)
+                {
+                    MessageBox.Show(res.ErrorMessage, "Không thể Ghi sổ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                selected.Bookflag = true;
+                gridControl.RefreshData();
+                MessageBox.Show($"Đã GHI SỔ thành công chứng từ '{selected.VoucherNo}'.", "Thành công", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
         private void BtnDelete_Click(object sender, RoutedEventArgs e)
         {
             var selected = gridControl.SelectedItem as VoucherListDto;
-            if (selected != null)
+            if (selected == null) return;
+
+            // RULE R3 / NGHIỆP VỤ: Chống xóa chứng từ đã ghi sổ cái
+            if (selected.Bookflag)
             {
-                if (MessageBox.Show($"Bạn có chắc chắn muốn xóa chứng từ '{selected.VoucherNo}'?\n(Hệ thống sẽ tự động xóa các bút toán chi tiết liên quan)", "Xác nhận xóa", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                MessageBox.Show(
+                    $"Chứng từ '{selected.VoucherNo}' ĐÃ GHI SỔ cái.\n" +
+                    "Quy tắc kế toán không cho phép xóa chứng từ đã ghi sổ.\n\n" +
+                    "Vui lòng bấm nút 'Ghi sổ / Bỏ ghi sổ' để chuyển chứng từ về trạng thái Chưa ghi sổ trước khi xóa.",
+                    "Không thể xóa chứng từ đã ghi sổ",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            if (MessageBox.Show($"Bạn có chắc chắn muốn xóa chứng từ '{selected.VoucherNo}'?\n(Hệ thống sẽ tự động xóa các bút toán chi tiết liên quan)", "Xác nhận xóa", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            {
+                try
                 {
-                    try
+                    using (var adapter = AppDataAccessAdapter.Create())
                     {
-                        using (var adapter = AppDataAccessAdapter.Create())
-                        {
-                            var entity = new JournalVoucherEntity(selected.Id);
-                            entity.IsNew = false;
-                            adapter.DeleteEntity(entity);
-                        }
-                        DoSearch();
+                        var entity = new JournalVoucherEntity(selected.Id);
+                        entity.IsNew = false;
+                        adapter.DeleteEntity(entity);
                     }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("Lỗi xóa: " + ex.Message, "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
+                    DoSearch();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Lỗi xóa: " + ex.Message, "Lỗi", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }

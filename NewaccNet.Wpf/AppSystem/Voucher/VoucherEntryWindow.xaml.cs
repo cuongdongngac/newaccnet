@@ -1108,6 +1108,20 @@ namespace NewaccNet.Wpf.AppSystem.Voucher
             if (_currentVoucher == null) return;
 
             string voucherNo = !string.IsNullOrWhiteSpace(_currentVoucher.VoucherNo) ? _currentVoucher.VoucherNo : $"ID {_currentVoucher.Id}";
+
+            // RULE R3 / NGHIỆP VỤ: Chống xóa chứng từ đã ghi sổ cái
+            if (_currentVoucher.Bookflag)
+            {
+                MessageBox.Show(
+                    $"Chứng từ '{voucherNo}' ĐÃ GHI SỔ cái (ô Ghi sổ đang chọn).\n" +
+                    "Quy tắc kế toán không cho phép xóa chứng từ đã ghi sổ.\n\n" +
+                    "Vui lòng Bỏ chọn ô 'Ghi sổ' (Bỏ ghi sổ) và bấm Lưu trước khi xóa chứng từ này.",
+                    "Không thể xóa chứng từ đã ghi sổ",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
             if (MessageBox.Show($"Bạn có chắc chắn muốn xóa chứng từ '{voucherNo}' khỏi lô đang nhập?", 
                                 "Xác nhận xóa", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
