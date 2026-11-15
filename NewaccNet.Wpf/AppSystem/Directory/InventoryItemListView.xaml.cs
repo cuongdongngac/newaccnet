@@ -57,7 +57,7 @@ namespace NewaccNet.Wpf.AppSystem.Directory
             {
                 var officeWin = new OfficeStudioWindow();
                 officeWin.Owner = this;
-                officeWin.LoadSpreadsheetFile(dialog.FileName);
+                officeWin.ConfigureForCategory(new NewaccNet.Contracts.MasterData.InventoryItemImportSchema(), dialog.FileName);
                 officeWin.ShowDialog();
                 LoadData();
             }
@@ -148,6 +148,12 @@ namespace NewaccNet.Wpf.AppSystem.Directory
             win.Owner = this;
             win.ShowDialog();
             LoadData();
+        }
+
+        private void MenuExcelExport_ItemClick(object sender, DevExpress.Xpf.Bars.ItemClickEventArgs e)
+        {
+            var schema = new NewaccNet.Contracts.MasterData.InventoryItemImportSchema();
+            NewaccNet.Wpf.AppSystem.AI.OfficeImport.CategoryExportHelper.ExportToStandardExcel(gridControl, schema, "Danh_Muc_Vat_Tu_Hang_Hoa", this);
         }
 
         private void MenuAdd_ItemClick(object sender, DevExpress.Xpf.Bars.ItemClickEventArgs e) => OpenEditor(new InventoryItemEntity(), true);

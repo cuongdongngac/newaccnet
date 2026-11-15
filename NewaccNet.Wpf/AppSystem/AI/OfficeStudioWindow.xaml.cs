@@ -17,6 +17,8 @@ using NewaccNet.AI.Contracts;
 using NewaccNet.AI.Gateway;
 using NewaccNet.AI.Services;
 using NewaccNet.Contracts;
+using NewaccNet.Contracts.MasterData;
+using NewaccNet.Wpf.AppSystem.AI.OfficeImport;
 using NewaccNet.Core.Posting;
 using NewaccNet.Core.Staging;
 using NewaccNet.Office;
@@ -829,6 +831,116 @@ namespace NewaccNet.Wpf.AppSystem.AI
             }
         }
 
+        private IEntityImportSchema? _currentCategorySchema = null;
+
+        /// <summary>
+        /// Cấu hình Office Studio hoạt động ở chế độ Nhập Danh mục chuẩn hóa (Human-in-the-loop)
+        /// </summary>
+        public void ConfigureForCategory(IEntityImportSchema schema, string? filePath = null)
+        {
+            if (schema == null) return;
+            _currentCategorySchema = schema;
+
+            // 1. Chuyển sang Tab Excel
+            officeTabControl.SelectedIndex = 0;
+
+            // 2. Thu gọn khung Chatbot AI để tối đa không gian cho bảng tính
+            colChatPane.Width = new GridLength(0);
+
+            // 3. Hiển thị Banner ngữ cảnh Danh mục
+            pnlCategoryBanner.Visibility = Visibility.Visible;
+            lblCategoryBannerTitle.Text = schema.DisplayName.ToUpper();
+            btnSaveCurrentCategoryToDb.Content = $"💾 Lưu vào CSDL {schema.DisplayName}";
+
+            // 4. Cập nhật Tiêu đề cửa sổ
+            var fileTitle = !string.IsNullOrEmpty(filePath) ? $" [{Path.GetFileName(filePath)}]" : "";
+            this.Title = $"Office Studio - Nhập Danh mục: {schema.DisplayName}{fileTitle}";
+
+            // 5. Nếu có đường dẫn file -> Nạp file và tự động chạy Gợi ý cột ngay!
+            if (!string.IsNullOrEmpty(filePath) && File.Exists(filePath))
+            {
+                LoadSpreadsheetFile(filePath);
+            }
+
+            // Tự động phân tích và chuẩn hóa 2 dòng quy chiếu ngay lập tức!
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet != null && sheet.Rows.LastUsedIndex >= 0)
+            {
+                int matched = CategoryHeaderSuggester.AutoSuggestHeaders(sheet, schema);
+                lblCategoryBannerHint.Text = $"Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột). Dữ liệu nạp từ Dòng thứ 3.";
+                lblOfficeStatus.Text = $"💡 Đã nạp dữ liệu và chuẩn hóa 2 dòng quy chiếu ({matched} cột) cho {schema.DisplayName}. Dữ liệu từ Dòng 3.";
+            }
+        }
+
+        private void BtnAutoSuggestCurrentCategory_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentCategorySchema == null) return;
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            int matched = CategoryHeaderSuggester.AutoSuggestHeaders(sheet, _currentCategorySchema);
+            lblCategoryBannerHint.Text = $"Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột). Dữ liệu nạp từ Dòng thứ 3.";
+            lblOfficeStatus.Text = $"💡 Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột) cho {_currentCategorySchema.DisplayName}. Dữ liệu từ Dòng 3.";
+            MessageBox.Show($"Đã chuẩn hóa 2 dòng quy chiếu cho Danh mục {_currentCategorySchema.DisplayName}:\n- Dòng 1: [Mã trường kỹ thuật]\n- Dòng 2: Nhãn tiếng Việt hiển thị\n- Dữ liệu thực tế nạp vào CSDL bắt đầu từ Dòng thứ 3\n\nBạn có thể click vào các ô Dòng 1 để chọn lại trường nếu cần điều chỉnh.", "Chuẩn hóa hoàn tất", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void BtnCreateTemplateCurrentCategory_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentCategorySchema == null) return;
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            if (MessageBox.Show($"Bạn có chắc chắn muốn tạo sheet mẫu chuẩn 2 dòng cho Danh mục {_currentCategorySchema.DisplayName}?\nThao tác này sẽ xóa trắng dữ liệu sheet hiện tại.", "Xác nhận tạo mẫu", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            CategoryHeaderSuggester.GenerateTemplate(sheet, _currentCategorySchema);
+            lblCategoryBannerHint.Text = "Đã tạo mẫu chuẩn 2 dòng. Hãy nhập hoặc dán dữ liệu từ Dòng thứ 3 trở đi.";
+            lblOfficeStatus.Text = $"📋 Đã tạo sheet mẫu chuẩn cho Danh mục {_currentCategorySchema.DisplayName}. Dữ liệu nhập từ Dòng 3.";
+        }
+
+        private async void BtnSaveCurrentCategoryToDb_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentCategorySchema == null) return;
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var readResult = CategorySheetReader.Read(sheet, _currentCategorySchema);
+
+            if (readResult.Errors.Count > 0)
+            {
+                MessageBox.Show(string.Join("\n", readResult.Errors), $"Lỗi đọc dữ liệu {_currentCategorySchema.DisplayName}", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (readResult.Warnings.Count > 0)
+            {
+                var warnMsg = string.Join("\n", readResult.Warnings.Take(5));
+                if (readResult.Warnings.Count > 5) warnMsg += $"\n... và {readResult.Warnings.Count - 5} cảnh báo khác.";
+
+                var confirmWarn = MessageBox.Show(
+                    $"Phát hiện một số cảnh báo:\n{warnMsg}\n\nBạn có muốn tiếp tục nạp {readResult.Rows.Count} bản ghi hợp lệ vào CSDL không?",
+                    "Xác nhận nạp dữ liệu", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (confirmWarn != MessageBoxResult.Yes) return;
+            }
+            else
+            {
+                var confirm = MessageBox.Show(
+                    $"Tìm thấy {readResult.Rows.Count} bản ghi hợp lệ trên bảng tính.\nBạn có chắc chắn muốn nạp/cập nhật vào CSDL Danh mục {_currentCategorySchema.DisplayName}?",
+                    "Xác nhận nạp Danh mục", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (confirm != MessageBoxResult.Yes) return;
+            }
+
+            var dbPath = GetEffectiveDbPath();
+            lblCategoryBannerHint.Text = "⏳ Đang nạp dữ liệu vào CSDL...";
+            lblOfficeStatus.Text = $"⏳ Đang nạp dữ liệu {_currentCategorySchema.DisplayName} vào CSDL...";
+
+            var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
+
+            lblCategoryBannerHint.Text = summary.FormatSummaryMessage(_currentCategorySchema.DisplayName).Replace("\n", " | ");
+            lblOfficeStatus.Text = $"✅ {summary.FormatSummaryMessage(_currentCategorySchema.DisplayName)}";
+            MessageBox.Show(summary.FormatSummaryMessage(_currentCategorySchema.DisplayName), "Hoàn tất nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         public void LoadSpreadsheetFile(string filePath)
         {
             try
@@ -856,7 +968,298 @@ namespace NewaccNet.Wpf.AppSystem.AI
             return string.Empty;
         }
 
-        private void BtnPushToInventoryItem_Click(object sender, RoutedEventArgs e)
+        // ==============================================================
+        // MASTER DATA INGESTION & NORMALIZATION PIPELINE
+        // ==============================================================
+
+        private void BtnCategoryTools_Click(object sender, RoutedEventArgs e)
+        {
+            if (btnCategoryTools.ContextMenu != null)
+            {
+                btnCategoryTools.ContextMenu.PlacementTarget = btnCategoryTools;
+                btnCategoryTools.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                btnCategoryTools.ContextMenu.IsOpen = true;
+            }
+        }
+
+        private void MenuSuggestInventory_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để sử dụng công cụ.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new InventoryItemImportSchema();
+            int matched = CategoryHeaderSuggester.AutoSuggestHeaders(sheet, schema);
+
+            lblOfficeStatus.Text = $"💡 Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột) cho Danh mục Vật tư. Dữ liệu nạp từ Dòng thứ 3.";
+            MessageBox.Show($"Đã chuẩn hóa 2 dòng quy chiếu cho Danh mục Vật tư - Hàng hóa:\n- Dòng 1: [Mã trường kỹ thuật]\n- Dòng 2: Nhãn tiếng Việt hiển thị\n- Dữ liệu thực tế nạp vào CSDL bắt đầu từ Dòng thứ 3 (hàng 3 trở đi)\n- Nhận diện được: {matched} cột\n\nBạn có thể click vào các ô ở Dòng 1 để chọn lại trường nếu cần điều chỉnh.", "Chuẩn hóa hoàn tất", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void MenuSuggestPartner_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để sử dụng công cụ.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new PartnerImportSchema();
+            int matched = CategoryHeaderSuggester.AutoSuggestHeaders(sheet, schema);
+
+            lblOfficeStatus.Text = $"💡 Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột) cho Danh mục Đối tác. Dữ liệu nạp từ Dòng thứ 3.";
+            MessageBox.Show($"Đã chuẩn hóa 2 dòng quy chiếu cho Danh mục Đối tác công nợ:\n- Dòng 1: [Mã trường kỹ thuật]\n- Dòng 2: Nhãn tiếng Việt hiển thị\n- Dữ liệu thực tế nạp vào CSDL bắt đầu từ Dòng thứ 3 (hàng 3 trở đi)\n- Nhận diện được: {matched} cột\n\nBạn có thể click vào các ô ở Dòng 1 để chọn lại trường nếu cần điều chỉnh.", "Chuẩn hóa hoàn tất", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void MenuTemplateInventory_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new InventoryItemImportSchema();
+            CategoryHeaderSuggester.GenerateTemplate(sheet, schema);
+
+            lblOfficeStatus.Text = "📋 Đã tạo sheet mẫu chuẩn cho Danh mục Vật tư.";
+        }
+
+        private void MenuTemplatePartner_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new PartnerImportSchema();
+            CategoryHeaderSuggester.GenerateTemplate(sheet, schema);
+
+            lblOfficeStatus.Text = "📋 Đã tạo sheet mẫu chuẩn cho Danh mục Đối tác.";
+        }
+
+        private void MenuSuggestCostElement_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để sử dụng công cụ.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new CostElementImportSchema();
+            int matched = CategoryHeaderSuggester.AutoSuggestHeaders(sheet, schema);
+
+            lblOfficeStatus.Text = $"💡 Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột) cho Khoản mục Chi phí. Dữ liệu nạp từ Dòng thứ 3.";
+            MessageBox.Show($"Đã chuẩn hóa 2 dòng quy chiếu cho Danh mục Khoản mục Chi phí:\n- Dòng 1: [Mã trường kỹ thuật]\n- Dòng 2: Nhãn tiếng Việt hiển thị\n- Dữ liệu thực tế nạp vào CSDL bắt đầu từ Dòng thứ 3 (hàng 3 trở đi)\n- Nhận diện được: {matched} cột\n\nBạn có thể click vào các ô ở Dòng 1 để chọn lại trường nếu cần điều chỉnh.", "Chuẩn hóa hoàn tất", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void MenuTemplateCostElement_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new CostElementImportSchema();
+            CategoryHeaderSuggester.GenerateTemplate(sheet, schema);
+
+            lblOfficeStatus.Text = "📋 Đã tạo sheet mẫu chuẩn cho Danh mục Khoản mục Chi phí.";
+        }
+
+        private async void BtnPushToCostElement_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để nạp dữ liệu chi phí.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new CostElementImportSchema();
+            var readResult = CategorySheetReader.Read(sheet, schema);
+
+            if (readResult.Errors.Count > 0)
+            {
+                MessageBox.Show(string.Join("\n", readResult.Errors), "Lỗi đọc dữ liệu Khoản mục Chi phí", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (readResult.Warnings.Count > 0)
+            {
+                var warnMsg = string.Join("\n", readResult.Warnings.Take(5)) + (readResult.Warnings.Count > 5 ? $"\n...và {readResult.Warnings.Count - 5} cảnh báo khác." : "");
+                if (MessageBox.Show($"Phát hiện một số cảnh báo:\n{warnMsg}\n\nBạn có muốn tiếp tục lưu vào CSDL?", "Xác nhận tiếp tục", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+            }
+
+            string dbPath = GetEffectiveDbPath();
+            var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
+
+            MessageBox.Show(summary.FormatSummaryMessage("Khoản mục Chi phí"), "Kết quả nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
+            lblOfficeStatus.Text = $"✅ Đã nạp Khoản mục Chi phí: {summary.InsertedCount} thêm mới, {summary.UpdatedCount} cập nhật.";
+        }
+
+        private void MenuSuggestDebtType_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để sử dụng công cụ.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new DebtTypeImportSchema();
+            int matched = CategoryHeaderSuggester.AutoSuggestHeaders(sheet, schema);
+
+            lblOfficeStatus.Text = $"💡 Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột) cho Nội dung Công nợ. Dữ liệu nạp từ Dòng thứ 3.";
+            MessageBox.Show($"Đã chuẩn hóa 2 dòng quy chiếu cho Danh mục Nội dung Công nợ (Loại công nợ):\n- Dòng 1: [Mã trường kỹ thuật]\n- Dòng 2: Nhãn tiếng Việt hiển thị\n- Dữ liệu thực tế nạp vào CSDL bắt đầu từ Dòng thứ 3 (hàng 3 trở đi)\n- Nhận diện được: {matched} cột\n\nBạn có thể click vào các ô ở Dòng 1 để chọn lại trường nếu cần điều chỉnh.", "Chuẩn hóa hoàn tất", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void MenuTemplateDebtType_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new DebtTypeImportSchema();
+            CategoryHeaderSuggester.GenerateTemplate(sheet, schema);
+
+            lblOfficeStatus.Text = "📋 Đã tạo sheet mẫu chuẩn cho Danh mục Nội dung Công nợ.";
+        }
+
+        private async void BtnPushToDebtType_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để nạp dữ liệu loại công nợ.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new DebtTypeImportSchema();
+            var readResult = CategorySheetReader.Read(sheet, schema);
+
+            if (readResult.Errors.Count > 0)
+            {
+                MessageBox.Show(string.Join("\n", readResult.Errors), "Lỗi đọc dữ liệu Nội dung Công nợ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (readResult.Warnings.Count > 0)
+            {
+                var warnMsg = string.Join("\n", readResult.Warnings.Take(5)) + (readResult.Warnings.Count > 5 ? $"\n...và {readResult.Warnings.Count - 5} cảnh báo khác." : "");
+                if (MessageBox.Show($"Phát hiện một số cảnh báo:\n{warnMsg}\n\nBạn có muốn tiếp tục lưu vào CSDL?", "Xác nhận tiếp tục", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+            }
+
+            string dbPath = GetEffectiveDbPath();
+            var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
+
+            MessageBox.Show(summary.FormatSummaryMessage("Nội dung Công nợ"), "Kết quả nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
+            lblOfficeStatus.Text = $"✅ Đã nạp Nội dung Công nợ: {summary.InsertedCount} thêm mới, {summary.UpdatedCount} cập nhật.";
+        }
+
+        private void MenuSuggestCostObject_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để sử dụng công cụ.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new CostObjectImportSchema();
+            int matched = CategoryHeaderSuggester.AutoSuggestHeaders(sheet, schema);
+
+            lblOfficeStatus.Text = $"💡 Đã chuẩn hóa 2 dòng quy chiếu ({matched} cột) cho Đối tượng Chi phí. Dữ liệu nạp từ Dòng thứ 3.";
+            MessageBox.Show($"Đã chuẩn hóa 2 dòng quy chiếu cho Danh mục Đối tượng Chi phí:\n- Dòng 1: [Mã trường kỹ thuật]\n- Dòng 2: Nhãn tiếng Việt hiển thị\n- Dữ liệu thực tế nạp vào CSDL bắt đầu từ Dòng thứ 3 (hàng 3 trở đi)\n- Nhận diện được: {matched} cột\n\nBạn có thể click vào các ô ở Dòng 1 để chọn lại trường nếu cần điều chỉnh.", "Chuẩn hóa hoàn tất", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void MenuTemplateCostObject_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new CostObjectImportSchema();
+            CategoryHeaderSuggester.GenerateTemplate(sheet, schema);
+
+            lblOfficeStatus.Text = "📋 Đã tạo sheet mẫu chuẩn cho Danh mục Đối tượng Chi phí.";
+        }
+
+        private async void BtnPushToCostObject_Click(object sender, RoutedEventArgs e)
+        {
+            if (officeTabControl.SelectedIndex != 0)
+            {
+                MessageBox.Show("Vui lòng chuyển sang tab Bảng tính Excel để nạp dữ liệu đối tượng chi phí.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new CostObjectImportSchema();
+            var readResult = CategorySheetReader.Read(sheet, schema);
+
+            if (readResult.Errors.Count > 0)
+            {
+                MessageBox.Show(string.Join("\n", readResult.Errors), "Lỗi đọc dữ liệu Đối tượng Chi phí", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (readResult.Warnings.Count > 0)
+            {
+                var warnMsg = string.Join("\n", readResult.Warnings.Take(5)) + (readResult.Warnings.Count > 5 ? $"\n...và {readResult.Warnings.Count - 5} cảnh báo khác." : "");
+                if (MessageBox.Show($"Phát hiện một số cảnh báo:\n{warnMsg}\n\nBạn có muốn tiếp tục lưu vào CSDL?", "Xác nhận tiếp tục", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                    return;
+            }
+
+            string dbPath = GetEffectiveDbPath();
+            var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
+
+            MessageBox.Show(summary.FormatSummaryMessage("Đối tượng Chi phí"), "Kết quả nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
+            lblOfficeStatus.Text = $"✅ Đã nạp Đối tượng Chi phí: {summary.InsertedCount} thêm mới, {summary.UpdatedCount} cập nhật.";
+        }
+
+        private async void BtnPushToInventoryItem_Click(object sender, RoutedEventArgs e)
         {
             if (officeTabControl.SelectedIndex != 0)
             {
@@ -864,155 +1267,46 @@ namespace NewaccNet.Wpf.AppSystem.AI
                 return;
             }
 
-            var dbPath = GetEffectiveDbPath();
-            if (string.IsNullOrEmpty(dbPath) || !File.Exists(dbPath))
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new InventoryItemImportSchema();
+            var readResult = CategorySheetReader.Read(sheet, schema);
+
+            if (readResult.Errors.Count > 0)
             {
-                MessageBox.Show("Không tìm thấy đường dẫn CSDL Access hợp lệ để cập nhật danh mục vật tư.", "Lỗi CSDL", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(string.Join("\n", readResult.Errors), "Lỗi đọc dữ liệu Vật tư", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            try
+            if (readResult.Warnings.Count > 0)
             {
-                var sheet = spreadsheetControl.ActiveWorksheet;
-                if (sheet == null) return;
+                var warnMsg = string.Join("\n", readResult.Warnings.Take(5));
+                if (readResult.Warnings.Count > 5) warnMsg += $"\n... và {readResult.Warnings.Count - 5} cảnh báo khác.";
 
-                int maxRow = sheet.Rows.LastUsedIndex;
-                int maxCol = Math.Min(sheet.Columns.LastUsedIndex, 30);
-                if (maxRow < 0 || maxCol < 0)
-                {
-                    MessageBox.Show("Bảng tính hiện tại không có dữ liệu.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                // 1. Tìm dòng tiêu đề cột
-                int headerRow = -1;
-                int colCode = -1, colName = -1, colUnit = -1, colCat = -1;
-
-                for (int r = 0; r <= Math.Min(maxRow, 10); r++)
-                {
-                    for (int c = 0; c <= maxCol; c++)
-                    {
-                        string txt = sheet.Cells[r, c]?.DisplayText?.Trim().ToLowerInvariant() ?? "";
-                        if (string.IsNullOrWhiteSpace(txt)) continue;
-
-                        if (txt.Contains("mã") || txt.Contains("materialid") || txt.Contains("tên") || txt.Contains("vật tư") || txt.Contains("hàng hóa"))
-                        {
-                            headerRow = r;
-                            break;
-                        }
-                    }
-                    if (headerRow != -1) break;
-                }
-
-                if (headerRow == -1) headerRow = 0;
-
-                for (int c = 0; c <= maxCol; c++)
-                {
-                    string h = sheet.Cells[headerRow, c]?.DisplayText?.Trim().ToLowerInvariant() ?? "";
-                    if (string.IsNullOrWhiteSpace(h)) continue;
-
-                    if (colCode == -1 && (h.Contains("mã vt") || h.Contains("mã vật tư") || h.Contains("mã hàng") || h == "materialid" || h == "mã" || h == "code"))
-                        colCode = c;
-                    else if (colName == -1 && (h.Contains("tên vt") || h.Contains("tên vật tư") || h.Contains("tên hàng") || h.Contains("tên mặt hàng") || h == "materialname" || h == "tên"))
-                        colName = c;
-                    else if (colUnit == -1 && (h.Contains("đvt") || h.Contains("đơn vị") || h == "unit" || h == "dvt"))
-                        colUnit = c;
-                    else if (colCat == -1 && (h.Contains("nhóm") || h.Contains("category") || h == "categoryid" || h == "loại"))
-                        colCat = c;
-                }
-
-                if (colName == -1 && maxCol >= 1) colName = 1;
-                if (colCode == -1 && maxCol >= 0) colCode = 0;
-
-                // 2. Thu thập danh sách vật tư
-                var items = new List<(string Id, string Name, string Unit, string Cat)>();
-                for (int r = headerRow + 1; r <= maxRow; r++)
-                {
-                    string name = colName >= 0 ? sheet.Cells[r, colName]?.DisplayText?.Trim() ?? "" : "";
-                    string code = colCode >= 0 ? sheet.Cells[r, colCode]?.DisplayText?.Trim() ?? "" : "";
-                    string unit = colUnit >= 0 ? sheet.Cells[r, colUnit]?.DisplayText?.Trim() ?? "" : "";
-                    string cat = colCat >= 0 ? sheet.Cells[r, colCat]?.DisplayText?.Trim() ?? "" : "";
-
-                    if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(code)) continue;
-                    if (name.StartsWith("Tổng", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Cộng", StringComparison.OrdinalIgnoreCase)) continue;
-
-                    if (string.IsNullOrWhiteSpace(name)) name = code;
-                    if (string.IsNullOrWhiteSpace(code)) code = MaterialCodeGenerator.GenerateAcronym(name);
-
-                    if (code.Length > 20) code = code.Substring(0, 20);
-                    if (name.Length > 255) name = name.Substring(0, 255);
-                    if (unit.Length > 10) unit = unit.Substring(0, 10);
-                    if (cat.Length > 10) cat = cat.Substring(0, 10);
-
-                    items.Add((code, name, unit, cat));
-                }
-
-                if (items.Count == 0)
-                {
-                    MessageBox.Show("Không tìm thấy dòng vật tư hợp lệ nào trên bảng tính để nạp vào CSDL.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
+                var confirmWarn = MessageBox.Show(
+                    $"Phát hiện một số cảnh báo:\n{warnMsg}\n\nBạn có muốn tiếp tục nạp {readResult.Rows.Count} vật tư hợp lệ vào CSDL không?",
+                    "Xác nhận nạp dữ liệu", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (confirmWarn != MessageBoxResult.Yes) return;
+            }
+            else
+            {
                 var confirm = MessageBox.Show(
-                    $"Tìm thấy {items.Count} vật tư trên bảng tính.\nBạn có chắc chắn muốn nạp/cập nhật vào CSDL:\n{dbPath}?",
+                    $"Tìm thấy {readResult.Rows.Count} vật tư hợp lệ trên bảng tính.\nBạn có chắc chắn muốn nạp/cập nhật vào CSDL?",
                     "Xác nhận nạp Danh mục Vật tư", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (confirm != MessageBoxResult.Yes) return;
-
-                int inserted = 0;
-                int updated = 0;
-                var connStr = $"Provider=Microsoft.ACE.OLEDB.16.0;Data Source={dbPath};Persist Security Info=False;";
-                using (var conn = new OleDbConnection(connStr))
-                {
-                    conn.Open();
-                    const string checkSql = "SELECT [MaterialId] FROM [InventoryItem] WHERE [MaterialId] = ?";
-                    const string insertSql = "INSERT INTO [InventoryItem] ([MaterialId], [MaterialName], [Unit], [Categoryid]) VALUES (?, ?, ?, ?)";
-                    const string updateSql = "UPDATE [InventoryItem] SET [MaterialName] = ?, [Unit] = ?, [Categoryid] = ? WHERE [MaterialId] = ?";
-
-                    foreach (var item in items)
-                    {
-                        bool exists = false;
-                        using (var cmd = new OleDbCommand(checkSql, conn))
-                        {
-                            cmd.Parameters.Add("?", OleDbType.VarWChar, 20).Value = item.Id;
-                            exists = cmd.ExecuteScalar() != null;
-                        }
-
-                        if (!exists)
-                        {
-                            using var ins = new OleDbCommand(insertSql, conn);
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 20).Value = item.Id;
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 255).Value = item.Name;
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 10).Value = string.IsNullOrEmpty(item.Unit) ? (object)DBNull.Value : item.Unit;
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 10).Value = string.IsNullOrEmpty(item.Cat) ? (object)DBNull.Value : item.Cat;
-                            ins.ExecuteNonQuery();
-                            inserted++;
-                        }
-                        else
-                        {
-                            using var upd = new OleDbCommand(updateSql, conn);
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 255).Value = item.Name;
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 10).Value = string.IsNullOrEmpty(item.Unit) ? (object)DBNull.Value : item.Unit;
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 10).Value = string.IsNullOrEmpty(item.Cat) ? (object)DBNull.Value : item.Cat;
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 20).Value = item.Id;
-                            upd.ExecuteNonQuery();
-                            updated++;
-                        }
-
-                        // Ghi nhớ vào Sổ tay ánh xạ (Tier 1)
-                        ItemMappingStore.Instance.SaveMapping("", item.Name, item.Unit, item.Id, item.Name);
-                    }
-                }
-
-                lblOfficeStatus.Text = $"✅ Đã nạp danh mục vật tư: Thêm mới {inserted}, Cập nhật {updated}.";
-                MessageBox.Show($"Đã nạp thành công vào CSDL Danh mục Vật tư:\n- Thêm mới: {inserted} mặt hàng\n- Cập nhật: {updated} mặt hàng", "Hoàn tất nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Lỗi nạp Danh mục Vật tư: {ex.Message}", "Lỗi CSDL", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+
+            var dbPath = GetEffectiveDbPath();
+            lblOfficeStatus.Text = "⏳ Đang nạp dữ liệu vật tư vào CSDL...";
+
+            var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
+
+            lblOfficeStatus.Text = $"✅ {summary.FormatSummaryMessage(schema.DisplayName)}";
+            MessageBox.Show(summary.FormatSummaryMessage(schema.DisplayName), "Hoàn tất nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private void BtnPushToPartner_Click(object sender, RoutedEventArgs e)
+        private async void BtnPushToPartner_Click(object sender, RoutedEventArgs e)
         {
             if (officeTabControl.SelectedIndex != 0)
             {
@@ -1020,165 +1314,43 @@ namespace NewaccNet.Wpf.AppSystem.AI
                 return;
             }
 
-            var dbPath = GetEffectiveDbPath();
-            if (string.IsNullOrEmpty(dbPath) || !File.Exists(dbPath))
+            var sheet = spreadsheetControl.ActiveWorksheet;
+            if (sheet == null) return;
+
+            var schema = new PartnerImportSchema();
+            var readResult = CategorySheetReader.Read(sheet, schema);
+
+            if (readResult.Errors.Count > 0)
             {
-                MessageBox.Show("Không tìm thấy đường dẫn CSDL Access hợp lệ để cập nhật danh mục đối tác.", "Lỗi CSDL", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(string.Join("\n", readResult.Errors), "Lỗi đọc dữ liệu Đối tác", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            try
+            if (readResult.Warnings.Count > 0)
             {
-                var sheet = spreadsheetControl.ActiveWorksheet;
-                if (sheet == null) return;
+                var warnMsg = string.Join("\n", readResult.Warnings.Take(5));
+                if (readResult.Warnings.Count > 5) warnMsg += $"\n... và {readResult.Warnings.Count - 5} cảnh báo khác.";
 
-                int maxRow = sheet.Rows.LastUsedIndex;
-                int maxCol = Math.Min(sheet.Columns.LastUsedIndex, 30);
-                if (maxRow < 0 || maxCol < 0)
-                {
-                    MessageBox.Show("Bảng tính hiện tại không có dữ liệu.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                // 1. Tìm dòng tiêu đề cột
-                int headerRow = -1;
-                int colId = -1, colName = -1, colTax = -1, colAddress = -1, colNote = -1;
-
-                for (int r = 0; r <= Math.Min(maxRow, 10); r++)
-                {
-                    for (int c = 0; c <= maxCol; c++)
-                    {
-                        string txt = sheet.Cells[r, c]?.DisplayText?.Trim().ToLowerInvariant() ?? "";
-                        if (string.IsNullOrWhiteSpace(txt)) continue;
-
-                        if (txt.Contains("đối tác") || txt.Contains("đối tượng") || txt.Contains("khách hàng") || txt.Contains("nhà cung cấp") || txt.Contains("mst") || txt.Contains("mã số thuế") || txt.Contains("taxno"))
-                        {
-                            headerRow = r;
-                            break;
-                        }
-                    }
-                    if (headerRow != -1) break;
-                }
-
-                if (headerRow == -1) headerRow = 0;
-
-                for (int c = 0; c <= maxCol; c++)
-                {
-                    string h = sheet.Cells[headerRow, c]?.DisplayText?.Trim().ToLowerInvariant() ?? "";
-                    if (string.IsNullOrWhiteSpace(h)) continue;
-
-                    if (colId == -1 && (h.Contains("mã đt") || h.Contains("mã đối tác") || h.Contains("mã đối tượng") || h == "partnerid" || h == "id" || h == "mã"))
-                        colId = c;
-                    else if (colName == -1 && (h.Contains("tên đt") || h.Contains("tên đối tác") || h.Contains("tên đối tượng") || h.Contains("tên công ty") || h.Contains("khách hàng") || h.Contains("nhà cung cấp") || h == "customername" || h == "tên"))
-                        colName = c;
-                    else if (colTax == -1 && (h.Contains("mst") || h.Contains("mã số thuế") || h.Contains("tax") || h == "taxno"))
-                        colTax = c;
-                    else if (colAddress == -1 && (h.Contains("địa chỉ") || h.Contains("address")))
-                        colAddress = c;
-                    else if (colNote == -1 && (h.Contains("ghi chú") || h.Contains("note") || h.Contains("loại") || h.Contains("role")))
-                        colNote = c;
-                }
-
-                if (colName == -1 && maxCol >= 1) colName = 1;
-                if (colId == -1 && maxCol >= 0) colId = 0;
-
-                // 2. Thu thập danh sách đối tác
-                var partners = new List<(string Id, string Name, string TaxNo, string Address, string Note)>();
-                for (int r = headerRow + 1; r <= maxRow; r++)
-                {
-                    string name = colName >= 0 ? sheet.Cells[r, colName]?.DisplayText?.Trim() ?? "" : "";
-                    string id = colId >= 0 ? sheet.Cells[r, colId]?.DisplayText?.Trim() ?? "" : "";
-                    string tax = colTax >= 0 ? sheet.Cells[r, colTax]?.DisplayText?.Trim() ?? "" : "";
-                    string addr = colAddress >= 0 ? sheet.Cells[r, colAddress]?.DisplayText?.Trim() ?? "" : "";
-                    string note = colNote >= 0 ? sheet.Cells[r, colNote]?.DisplayText?.Trim() ?? "" : "";
-
-                    if (string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(id) && string.IsNullOrWhiteSpace(tax)) continue;
-                    if (name.StartsWith("Tổng", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Cộng", StringComparison.OrdinalIgnoreCase)) continue;
-
-                    if (string.IsNullOrWhiteSpace(name)) name = !string.IsNullOrWhiteSpace(id) ? id : tax;
-                    if (string.IsNullOrWhiteSpace(id))
-                    {
-                        if (!string.IsNullOrWhiteSpace(tax))
-                            id = tax.Length <= 20 ? tax : tax.Substring(0, 20);
-                        else
-                            id = MaterialCodeGenerator.GenerateAcronym(name);
-                    }
-
-                    if (id.Length > 20) id = id.Substring(0, 20);
-                    var shortName = name.Length > 50 ? name.Substring(0, 50) : name;
-                    if (name.Length > 50 && string.IsNullOrEmpty(note)) note = $"Tên đầy đủ: {name}";
-                    if (addr.Length > 255) addr = addr.Substring(0, 255);
-                    if (tax.Length > 50) tax = tax.Substring(0, 50);
-
-                    partners.Add((id, shortName, tax, addr, note));
-                }
-
-                if (partners.Count == 0)
-                {
-                    MessageBox.Show("Không tìm thấy dòng đối tác hợp lệ nào trên bảng tính để nạp vào CSDL.", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
+                var confirmWarn = MessageBox.Show(
+                    $"Phát hiện một số cảnh báo:\n{warnMsg}\n\nBạn có muốn tiếp tục nạp {readResult.Rows.Count} đối tác hợp lệ vào CSDL không?",
+                    "Xác nhận nạp dữ liệu", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (confirmWarn != MessageBoxResult.Yes) return;
+            }
+            else
+            {
                 var confirm = MessageBox.Show(
-                    $"Tìm thấy {partners.Count} đối tác trên bảng tính.\nBạn có chắc chắn muốn nạp/cập nhật vào CSDL:\n{dbPath}?",
+                    $"Tìm thấy {readResult.Rows.Count} đối tác hợp lệ trên bảng tính.\nBạn có chắc chắn muốn nạp/cập nhật vào CSDL?",
                     "Xác nhận nạp Danh mục Đối tác", MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (confirm != MessageBoxResult.Yes) return;
-
-                int inserted = 0;
-                int updated = 0;
-                var connStr = $"Provider=Microsoft.ACE.OLEDB.16.0;Data Source={dbPath};Persist Security Info=False;";
-                using (var conn = new OleDbConnection(connStr))
-                {
-                    conn.Open();
-                    const string checkSql = "SELECT [Id] FROM [Partner] WHERE [Id] = ?";
-                    const string insertSql = @"INSERT INTO [Partner] 
-                        ([Id], [CustomerName], [Address], [Phonenumber], [Faxnumber], [Note], [Taxno], [Isemployee]) 
-                        VALUES (?, ?, ?, '', '', ?, ?, false)";
-                    const string updateSql = @"UPDATE [Partner] SET 
-                        [CustomerName] = ?, [Address] = ?, [Note] = ?, [Taxno] = ? 
-                        WHERE [Id] = ?";
-
-                    foreach (var p in partners)
-                    {
-                        bool exists = false;
-                        using (var cmd = new OleDbCommand(checkSql, conn))
-                        {
-                            cmd.Parameters.Add("?", OleDbType.VarWChar, 20).Value = p.Id;
-                            exists = cmd.ExecuteScalar() != null;
-                        }
-
-                        if (!exists)
-                        {
-                            using var ins = new OleDbCommand(insertSql, conn);
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 20).Value = p.Id;
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 50).Value = p.Name;
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 255).Value = p.Address;
-                            ins.Parameters.Add("?", OleDbType.LongVarWChar).Value = p.Note;
-                            ins.Parameters.Add("?", OleDbType.VarWChar, 50).Value = p.TaxNo;
-                            ins.ExecuteNonQuery();
-                            inserted++;
-                        }
-                        else
-                        {
-                            using var upd = new OleDbCommand(updateSql, conn);
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 50).Value = p.Name;
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 255).Value = p.Address;
-                            upd.Parameters.Add("?", OleDbType.LongVarWChar).Value = p.Note;
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 50).Value = p.TaxNo;
-                            upd.Parameters.Add("?", OleDbType.VarWChar, 20).Value = p.Id;
-                            upd.ExecuteNonQuery();
-                            updated++;
-                        }
-                    }
-                }
-
-                lblOfficeStatus.Text = $"✅ Đã nạp danh mục đối tác: Thêm mới {inserted}, Cập nhật {updated}.";
-                MessageBox.Show($"Đã nạp thành công vào CSDL Danh mục Đối tác:\n- Thêm mới: {inserted} đối tác\n- Cập nhật: {updated} đối tác", "Hoàn tất nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Lỗi nạp Danh mục Đối tác: {ex.Message}", "Lỗi CSDL", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
+
+            var dbPath = GetEffectiveDbPath();
+            lblOfficeStatus.Text = "⏳ Đang nạp dữ liệu đối tác vào CSDL...";
+
+            var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
+
+            lblOfficeStatus.Text = $"✅ {summary.FormatSummaryMessage(schema.DisplayName)}";
+            MessageBox.Show(summary.FormatSummaryMessage(schema.DisplayName), "Hoàn tất nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private async void BtnPushToDbInvoice_Click(object sender, RoutedEventArgs e)

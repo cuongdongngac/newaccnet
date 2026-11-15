@@ -140,10 +140,16 @@ namespace NewaccNet.Wpf.AppSystem.Directory
             {
                 var officeWin = new OfficeStudioWindow();
                 officeWin.Owner = this;
-                officeWin.LoadSpreadsheetFile(dialog.FileName);
+                officeWin.ConfigureForCategory(new NewaccNet.Contracts.MasterData.PartnerImportSchema(), dialog.FileName);
                 officeWin.ShowDialog();
                 LoadData();
             }
+        }
+
+        private void MenuExportExcel_ItemClick(object sender, DevExpress.Xpf.Bars.ItemClickEventArgs e)
+        {
+            var schema = new NewaccNet.Contracts.MasterData.PartnerImportSchema();
+            NewaccNet.Wpf.AppSystem.AI.OfficeImport.CategoryExportHelper.ExportToStandardExcel(gridControl, schema, "Danh_Muc_Doi_Tac_Cong_No", this);
         }
 
         private void MenuPrint_ItemClick(object sender, DevExpress.Xpf.Bars.ItemClickEventArgs e) => PrintRecord();

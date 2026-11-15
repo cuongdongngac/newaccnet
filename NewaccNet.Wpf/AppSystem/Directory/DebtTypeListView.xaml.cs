@@ -42,6 +42,29 @@ namespace NewaccNet.Wpf.AppSystem.Directory
         private void MenuPrint_ItemClick(object sender, DevExpress.Xpf.Bars.ItemClickEventArgs e) => PrintRecord();
         private void TableView_RowDoubleClick(object sender, DevExpress.Xpf.Grid.RowDoubleClickEventArgs e) => EditSelected();
 
+        private void MenuImportExcel_ItemClick(object sender, DevExpress.Xpf.Bars.ItemClickEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Chọn tệp Excel Danh mục Nội dung Công nợ để mở trong Office Studio",
+                Filter = "Excel Files (*.xlsx;*.xls)|*.xlsx;*.xls|All Files (*.*)|*.*"
+            };
+            if (dialog.ShowDialog() == true)
+            {
+                var officeWin = new AppSystem.AI.OfficeStudioWindow();
+                officeWin.Owner = this;
+                officeWin.ConfigureForCategory(new NewaccNet.Contracts.MasterData.DebtTypeImportSchema(), dialog.FileName);
+                officeWin.ShowDialog();
+                LoadData();
+            }
+        }
+
+        private void MenuExportExcel_ItemClick(object sender, DevExpress.Xpf.Bars.ItemClickEventArgs e)
+        {
+            var schema = new NewaccNet.Contracts.MasterData.DebtTypeImportSchema();
+            NewaccNet.Wpf.AppSystem.AI.OfficeImport.CategoryExportHelper.ExportToStandardExcel(gridControl, schema, "Danh_Muc_Noi_Dung_Cong_No", this);
+        }
+
         public override void PrintRecord()
         {
             NewaccNet.Wpf.Reports.ReportManager.PrintGridControl(gridControl, "DANH SÁCH NỘI DUNG CÔNG NỢ");

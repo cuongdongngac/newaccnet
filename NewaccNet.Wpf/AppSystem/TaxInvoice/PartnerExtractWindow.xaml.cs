@@ -390,6 +390,7 @@ namespace NewaccNet.Wpf.AppSystem.TaxInvoice
                 ms.Position = 0;
 
                 var officeWin = new OfficeStudioWindow(ms, OfficeDocumentType.Spreadsheet, "Danh mục Đối tác trích xuất từ HĐĐT", _databasePath);
+                officeWin.ConfigureForCategory(new NewaccNet.Contracts.MasterData.PartnerImportSchema());
                 officeWin.Owner = this.Owner ?? this;
                 officeWin.Show();
             }

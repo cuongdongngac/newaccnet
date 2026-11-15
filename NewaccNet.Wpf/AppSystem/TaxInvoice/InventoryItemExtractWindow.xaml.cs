@@ -519,6 +519,7 @@ namespace NewaccNet.Wpf.AppSystem.TaxInvoice
                 ms.Position = 0;
 
                 var officeWin = new OfficeStudioWindow(ms, OfficeDocumentType.Spreadsheet, "Danh mục Vật tư trích xuất từ HĐĐT", _databasePath);
+                officeWin.ConfigureForCategory(new NewaccNet.Contracts.MasterData.InventoryItemImportSchema());
                 officeWin.Owner = this.Owner ?? this;
                 officeWin.Show();
             }

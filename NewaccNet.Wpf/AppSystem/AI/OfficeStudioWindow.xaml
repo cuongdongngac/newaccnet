@@ -24,65 +24,101 @@
         <Border Grid.Row="0" Background="#FFF3F4F6" BorderBrush="#FFD1D5DB" BorderThickness="0,0,0,1" Padding="8,6">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <WrapPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="🏢 OFFICE STUDIO &amp; AI" FontWeight="Bold" FontSize="14" Foreground="#FF1E3A8A" VerticalAlignment="Center" Margin="0,0,15,0"/>
 
-                    <dx:SimpleButton x:Name="btnNewExcel" Content="Tạo mới" Height="28" Margin="0,0,6,0"
+                    <dx:SimpleButton x:Name="btnNewExcel" Content="Tạo mới" Height="28" Margin="0,0,6,2"
                                      Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/actions/new.svg'}"
                                      Click="BtnNewExcel_Click"/>
-                    <dx:SimpleButton x:Name="btnOpenOfficeFile" Content="Mở tệp..." Height="28" Margin="0,0,6,0"
+                    <dx:SimpleButton x:Name="btnOpenOfficeFile" Content="Mở tệp..." Height="28" Margin="0,0,6,2"
                                      Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/actions/open.svg'}"
                                      Click="BtnOpenOfficeFile_Click"/>
-                    <dx:SimpleButton x:Name="btnSaveOfficeFile" Content="Lưu tệp..." Height="28" Margin="0,0,15,0"
+                    <dx:SimpleButton x:Name="btnSaveOfficeFile" Content="Lưu tệp..." Height="28" Margin="0,0,12,2"
                                      Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/diagramicons/save.svg'}"
                                      Click="BtnSaveOfficeFile_Click"/>
 
-                    <Separator Margin="0,0,15,0"/>
+                    <Separator Margin="0,0,12,2"/>
 
-                    <dx:SimpleButton x:Name="btnPushToInventoryItem" Content="📦 Bắn vào Danh mục Vật tư" Height="28" Margin="0,0,6,0"
-                                     FontWeight="SemiBold"
-                                     Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/business%20objects/bo_product.svg'}"
-                                     ToolTip="Đọc các cột (Mã, Tên, ĐVT, Nhóm) từ bảng tính hiện tại và lưu vào CSDL Danh mục Vật tư"
-                                     Click="BtnPushToInventoryItem_Click"/>
+                    <!-- MENU THẢ XUỐNG: Phân nhóm theo từng Đối tượng với Sub-menu gọn gàng -->
+                    <dx:SimpleButton x:Name="btnCategoryTools" Content="⚡ Xử lý Dữ liệu &amp; CSDL ▼" Height="28" Margin="0,0,8,2"
+                                     FontWeight="SemiBold" Background="#EFF6FF" Foreground="#1E40AF"
+                                     ToolTip="Menu chuẩn hóa 2 dòng quy chiếu và nạp CSDL theo từng đối tượng"
+                                     Click="BtnCategoryTools_Click">
+                        <dx:SimpleButton.ContextMenu>
+                            <ContextMenu Placement="Bottom">
+                                <!-- NHÓM 1: VẬT TƯ - HÀNG HÓA -->
+                                <MenuItem Header="📦 Danh mục Vật tư - Hàng hóa" FontWeight="SemiBold">
+                                    <MenuItem Header="💡 Chuẩn hóa &amp; Chèn 2 dòng quy chiếu (Dữ liệu từ Dòng 3)" Click="MenuSuggestInventory_Click"/>
+                                    <MenuItem Header="📋 Tạo Sheet trắng mẫu chuẩn 2 dòng" Click="MenuTemplateInventory_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="💾 Đẩy dữ liệu vào CSDL Vật tư (từ Dòng 3)" FontWeight="Bold" Foreground="#15803D" Click="BtnPushToInventoryItem_Click"/>
+                                </MenuItem>
 
-                    <dx:SimpleButton x:Name="btnPushToPartner" Content="👥 Bắn vào Danh mục Đối tác" Height="28" Margin="0,0,6,0"
-                                     FontWeight="SemiBold"
-                                     Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/business%20objects/bo_customer.svg'}"
-                                     ToolTip="Đọc các cột (Mã đối tác, Tên đối tác, MST, Địa chỉ) từ bảng tính hiện tại và lưu vào CSDL Danh mục Đối tác"
-                                     Click="BtnPushToPartner_Click"/>
+                                <!-- NHÓM 2: ĐỐI TÁC -->
+                                <MenuItem Header="👥 Danh mục Đối tác (KH / NCC)" FontWeight="SemiBold">
+                                    <MenuItem Header="💡 Chuẩn hóa &amp; Chèn 2 dòng quy chiếu (Dữ liệu từ Dòng 3)" Click="MenuSuggestPartner_Click"/>
+                                    <MenuItem Header="📋 Tạo Sheet trắng mẫu chuẩn 2 dòng" Click="MenuTemplatePartner_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="💾 Đẩy dữ liệu vào CSDL Đối tác (từ Dòng 3)" FontWeight="Bold" Foreground="#15803D" Click="BtnPushToPartner_Click"/>
+                                </MenuItem>
 
-                    <dx:SimpleButton x:Name="btnPushToDbInvoice" Content="💾 Lưu vào CSDL Hóa đơn" Height="28" Margin="0,0,6,0"
-                                     FontWeight="Bold" Foreground="#FF15803D"
-                                     Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/diagramicons/save.svg'}"
-                                     Click="BtnPushToDbInvoice_Click"/>
+                                <!-- NHÓM 3: NỘI DUNG CÔNG NỢ (LOẠI CÔNG NỢ) -->
+                                <MenuItem Header="🏷️ Nội dung Công nợ (Loại công nợ)" FontWeight="SemiBold">
+                                    <MenuItem Header="💡 Chuẩn hóa &amp; Chèn 2 dòng quy chiếu (Dữ liệu từ Dòng 3)" Click="MenuSuggestDebtType_Click"/>
+                                    <MenuItem Header="📋 Tạo Sheet trắng mẫu chuẩn 2 dòng" Click="MenuTemplateDebtType_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="💾 Đẩy dữ liệu vào CSDL Nội dung Công nợ (từ Dòng 3)" FontWeight="Bold" Foreground="#15803D" Click="BtnPushToDebtType_Click"/>
+                                </MenuItem>
 
-                    <dx:SimpleButton x:Name="btnPushToVoucher" Content="📥 Nhập vào Phiếu Kế toán" Height="28" Margin="0,0,6,0"
-                                     Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/business%20objects/bo_invoice.svg'}"
-                                     Click="BtnPushToVoucher_Click"/>
+                                <!-- NHÓM 4: KHOẢN MỤC CHI PHÍ -->
+                                <MenuItem Header="📊 Khoản mục / Yếu tố Chi phí" FontWeight="SemiBold">
+                                    <MenuItem Header="💡 Chuẩn hóa &amp; Chèn 2 dòng quy chiếu (Dữ liệu từ Dòng 3)" Click="MenuSuggestCostElement_Click"/>
+                                    <MenuItem Header="📋 Tạo Sheet trắng mẫu chuẩn 2 dòng" Click="MenuTemplateCostElement_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="💾 Đẩy dữ liệu vào CSDL Khoản mục Chi phí" FontWeight="Bold" Foreground="#15803D" Click="BtnPushToCostElement_Click"/>
+                                </MenuItem>
+
+                                <!-- NHÓM 5: ĐỐI TƯỢNG CHI PHÍ -->
+                                <MenuItem Header="🎯 Đối tượng Chi phí (Vụ việc, Công trình...)" FontWeight="SemiBold">
+                                    <MenuItem Header="💡 Chuẩn hóa &amp; Chèn 2 dòng quy chiếu (Dữ liệu từ Dòng 3)" Click="MenuSuggestCostObject_Click"/>
+                                    <MenuItem Header="📋 Tạo Sheet trắng mẫu chuẩn 2 dòng" Click="MenuTemplateCostObject_Click"/>
+                                    <Separator/>
+                                    <MenuItem Header="💾 Đẩy dữ liệu vào CSDL Đối tượng Chi phí" FontWeight="Bold" Foreground="#15803D" Click="BtnPushToCostObject_Click"/>
+                                </MenuItem>
+
+                                <Separator/>
+
+                                <!-- NHÓM 4: HÓA ĐƠN & CHỨNG TỪ KẾ TOÁN -->
+                                <MenuItem Header="🧾 Hóa đơn &amp; Chứng từ Kế toán" FontWeight="SemiBold">
+                                    <MenuItem x:Name="btnPushToDbInvoice" Header="💾 Lưu vào CSDL Hóa đơn" Click="BtnPushToDbInvoice_Click"/>
+                                    <MenuItem Header="📥 Nhập vào Phiếu Kế toán (Voucher)" Click="BtnPushToVoucher_Click"/>
+                                </MenuItem>
+                            </ContextMenu>
+                        </dx:SimpleButton.ContextMenu>
+                    </dx:SimpleButton>
 
                     <!-- Nhóm thao tác Chứng từ nháp (Staging Draft) -->
-                    <StackPanel x:Name="pnlDraftActions" Orientation="Horizontal" Visibility="Collapsed">
-                        <Separator Margin="0,0,12,0"/>
-                        <dx:SimpleButton x:Name="btnValidateDraft" Content="🔍 Kiểm tra hợp lệ" Height="28" Margin="0,0,6,0"
+                    <StackPanel x:Name="pnlDraftActions" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center">
+                        <Separator Margin="0,0,10,2"/>
+                        <dx:SimpleButton x:Name="btnValidateDraft" Content="🔍 Kiểm tra hợp lệ" Height="28" Margin="0,0,6,2"
                                          ToolTip="Kiểm tra cân đối Nợ = Có và các thông tin đối tác, vật tư của bản nháp"
                                          Click="BtnValidateDraft_Click"/>
-                        <dx:SimpleButton x:Name="btnSaveDraftToStaging" Content="💾 Lưu nháp (Staging)" Height="28" Margin="0,0,6,0"
+                        <dx:SimpleButton x:Name="btnSaveDraftToStaging" Content="💾 Lưu nháp (Staging)" Height="28" Margin="0,0,6,2"
                                          FontWeight="SemiBold" Foreground="#FF1E40AF"
                                          ToolTip="Lưu lại các sửa đổi trên bảng tính Excel vào kho đệm Staging"
                                          Click="BtnSaveDraftToStaging_Click"/>
-                        <dx:SimpleButton x:Name="btnPostDraftToGateway" Content="🚀 Ghi sổ qua Gateway" Height="28" Margin="0,0,12,0"
+                        <dx:SimpleButton x:Name="btnPostDraftToGateway" Content="🚀 Ghi sổ qua Gateway" Height="28" Margin="0,0,12,2"
                                          FontWeight="Bold" Background="#FF16A34A" Foreground="White"
                                          ToolTip="Kiểm tra hợp lệ và chốt ghi sổ vào CSDL thật qua Core Posting Gateway"
                                          Click="BtnPostDraftToGateway_Click"/>
                     </StackPanel>
-                </StackPanel>
+                </WrapPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <dx:SimpleButton x:Name="btnToggleChat" Content="Ẩn / Hiện Chatbot AI" Height="28" Margin="0,0,6,0"
                                      Click="BtnToggleChat_Click"/>
                 </StackPanel>
@@ -228,7 +264,43 @@
                 <!-- TAB 1: EXCEL SPREADSHEET -->
                 <TabItem Header="📊 Bảng tính Kế toán (Excel Spreadsheet)">
                     <Grid>
-                        <dxsps:SpreadsheetControl x:Name="spreadsheetControl"
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <!-- BANNER CHUẨN HÓA DANH MỤC (TÍN HIỆU NGỮ CẢNH RÕ RÀNG) -->
+                        <Border x:Name="pnlCategoryBanner" Grid.Row="0" Visibility="Collapsed" 
+                                Background="#EFF6FF" BorderBrush="#3B82F6" BorderThickness="1" 
+                                CornerRadius="4" Margin="6,6,6,4" Padding="10,6">
+                            <DockPanel LastChildFill="True">
+                                <!-- Nút hành động nổi bật bên phải -->
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <dx:SimpleButton x:Name="btnAutoSuggestCurrentCategory" Content="💡 Chuẩn hóa 2 dòng quy chiếu" Height="28" Margin="0,0,6,0"
+                                                     ToolTip="Chèn Dòng 0 kỹ thuật [Field] và Dòng 1 nhãn tiếng Việt. Dữ liệu nạp từ Dòng thứ 3"
+                                                     Click="BtnAutoSuggestCurrentCategory_Click"/>
+                                    <dx:SimpleButton x:Name="btnCreateTemplateCurrentCategory" Content="📋 Mẫu trắng 2 dòng" Height="28" Margin="0,0,10,0"
+                                                     ToolTip="Xóa bảng tính và tạo 2 dòng tiêu đề mẫu chuẩn"
+                                                     Click="BtnCreateTemplateCurrentCategory_Click"/>
+                                    <dx:SimpleButton x:Name="btnSaveCurrentCategoryToDb" Content="💾 Lưu vào CSDL Danh mục" Height="28"
+                                                     FontWeight="Bold" Foreground="White" Background="#16A34A"
+                                                     Glyph="{dx:SvgImageSource Uri='pack://application:,,,/DevExpress.Images.v25.2;component/svgimages/diagramicons/save.svg'}"
+                                                     ToolTip="Đọc dữ liệu bắt đầu từ Dòng thứ 3 theo Dòng 0 và nạp vào CSDL"
+                                                     Click="BtnSaveCurrentCategoryToDb_Click"/>
+                                </StackPanel>
+
+                                <!-- Thông tin ngữ cảnh bên trái -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="🏷 ĐANG Ở CHẾ ĐỘ:" FontWeight="Bold" Foreground="#1E40AF" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12"/>
+                                    <Border Background="#1E40AF" CornerRadius="4" Padding="8,3" Margin="0,0,12,0">
+                                        <TextBlock x:Name="lblCategoryBannerTitle" Text="ĐỐI TƯỢNG CÔNG NỢ" Foreground="White" FontWeight="Bold" FontSize="11.5"/>
+                                    </Border>
+                                    <TextBlock x:Name="lblCategoryBannerHint" Text="Dòng 1: [Mã trường] | Dòng 2: Nhãn tiếng Việt | Dữ liệu nạp từ Dòng thứ 3." Foreground="#334155" VerticalAlignment="Center" FontStyle="Italic" FontSize="11.5"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <dxsps:SpreadsheetControl Grid.Row="1" x:Name="spreadsheetControl"
                                                  ShowFormulaBar="True"
                                                  CommandBarStyle="Ribbon"/>
                     </Grid>
