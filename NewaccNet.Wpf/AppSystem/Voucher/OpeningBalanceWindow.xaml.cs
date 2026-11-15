@@ -8,6 +8,7 @@ using System.Windows.Input;
 using DataAccess;
 using DataAccess.EntityClasses;
 using DataAccess.HelperClasses;
+using NewaccNet.Core.Posting;
 using SD.LLBLGen.Pro.ORMSupportClasses;
 
 namespace NewaccNet.Wpf.AppSystem.Voucher
@@ -254,6 +255,13 @@ namespace NewaccNet.Wpf.AppSystem.Voucher
 
                 var validEntries = Entries.Where(x => !string.IsNullOrWhiteSpace(x.AccountId)).ToList();
 
+                var valResult = OpeningBalancePostingService.ValidateOpeningBalances(validEntries);
+                if (!valResult.IsValid)
+                {
+                    MessageBox.Show(valResult.GetSummaryMessage(), "Dữ liệu không hợp lệ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
                 using (var adapter = AppDataAccessAdapter.Create())
                 {
                     adapter.StartTransaction(System.Data.IsolationLevel.ReadCommitted, "SaveOpeningBalances");
@@ -369,7 +377,14 @@ namespace NewaccNet.Wpf.AppSystem.Voucher
 
                         if (showNotification)
                         {
-                            MessageBox.Show("Đã lưu số dư thành công!", "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                            if (!valResult.IsBalanced)
+                            {
+                                MessageBox.Show(valResult.GetSummaryMessage(), "Cảnh báo cân đối số dư", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            }
+                            else
+                            {
+                                MessageBox.Show(valResult.GetSummaryMessage(), "Thông báo", MessageBoxButton.OK, MessageBoxImage.Information);
+                            }
                         }
                     }
                     catch

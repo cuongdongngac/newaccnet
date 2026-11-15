@@ -1103,6 +1103,17 @@ namespace NewaccNet.Core.Posting
                     }
                 }
 
+                // Kiểm tra tính hợp lệ qua VoucherValidator trước khi lưu vào CSDL
+                var validator = new VoucherValidator();
+                var issues = validator.ValidateEntity(jv);
+                var blockingErrors = issues.Where(i => i.Severity == NewaccNet.Contracts.IssueSeverity.Error).ToList();
+                if (blockingErrors.Count > 0)
+                {
+                    adapter.Rollback();
+                    errorMessage = "Phiếu kho không hợp lệ:\n" + string.Join("\n", blockingErrors.Select(e => $"• [{e.Code}] {e.Message}"));
+                    return false;
+                }
+
                 // Lưu toàn bộ đồ thị thực thể vào CSDL an toàn 100%
                 bool success = adapter.SaveEntity(jv, true, true);
                 if (success)

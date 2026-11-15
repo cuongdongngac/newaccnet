@@ -277,13 +277,6 @@ namespace NewaccNet.Plugin.CashBank.Services
 
             try
             {
-                using var adapter = AppDataAccessAdapter.Create();
-
-                if (p.VoucherId > 0)
-                {
-                    DeleteVoucherInternal(adapter, p.VoucherId);
-                }
-
                 // 1. Tạo JournalVoucherEntity
                 var jv = new JournalVoucherEntity
                 {
@@ -300,6 +293,12 @@ namespace NewaccNet.Plugin.CashBank.Services
                     Recievedbank = p.Recievedbank.Trim(),
                     Bookflag = p.Bookflag // Mặc định là false theo yêu cầu ERP
                 };
+
+                if (p.VoucherId > 0)
+                {
+                    jv.Id = p.VoucherId;
+                    jv.IsNew = false;
+                }
 
                 decimal total = p.TotalAmount;
                 bool isReceipt = p.VoucherType == "PT" || p.VoucherType == "BC";
@@ -380,8 +379,25 @@ namespace NewaccNet.Plugin.CashBank.Services
                     }
                 }
 
-                // Ghi nhận vào CSDL
-                adapter.SaveEntity(jv, true, true);
+                // 2. Kiểm tra tính hợp lệ qua VoucherValidator trước khi ghi sổ
+                var validator = new VoucherValidator();
+                var issues = validator.ValidateEntity(jv);
+                var blockingErrors = issues.Where(i => i.Severity == NewaccNet.Contracts.IssueSeverity.Error).ToList();
+                if (blockingErrors.Count > 0)
+                {
+                    errorMessage = "Chứng từ thu chi không hợp lệ:\n" + string.Join("\n", blockingErrors.Select(e => $"• [{e.Code}] {e.Message}"));
+                    return false;
+                }
+
+                // 3. Ghi nhận vào CSDL qua VoucherPostingService (xử lý transaction và differential deletion)
+                var postingService = new VoucherPostingService(validator);
+                var postResult = postingService.PostVoucher(jv);
+                if (!postResult.Success)
+                {
+                    errorMessage = postResult.ErrorMessage ?? "Không thể lưu chứng từ vào CSDL.";
+                    return false;
+                }
+
                 savedVoucherId = jv.Id;
                 return true;
             }

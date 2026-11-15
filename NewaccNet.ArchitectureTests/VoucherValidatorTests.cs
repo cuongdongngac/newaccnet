@@ -133,5 +133,110 @@ namespace NewaccNet.ArchitectureTests
             Assert.Equal(0m, Math.Round(balance, 2));
             Assert.Equal(3, voucher.JournalEntries.Count);
         }
+
+        [Fact]
+        public void OpeningBalance_WhenMissingAccountId_ShouldReturnInvalid()
+        {
+            var entries = new List<JournalEntryEntity>
+            {
+                new() { AccountId = "1111", Dbcr = 1, Amount = 1000000 },
+                new() { AccountId = "", Dbcr = -1, Amount = 1000000 }
+            };
+
+            var result = OpeningBalancePostingService.ValidateOpeningBalances(entries);
+
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Errors, e => e.Contains("Tài khoản kế toán không được để trống"));
+        }
+
+        [Fact]
+        public void OpeningBalance_WhenUnbalanced_ShouldReturnValidWithWarning()
+        {
+            var entries = new List<JournalEntryEntity>
+            {
+                new() { AccountId = "1111", Dbcr = 1, Amount = 1500000 },
+                new() { AccountId = "3311", Dbcr = -1, Amount = 1000000 }
+            };
+
+            var result = OpeningBalancePostingService.ValidateOpeningBalances(entries);
+
+            Assert.True(result.IsValid, "Kế toán nhập dở vẫn cho phép lưu");
+            Assert.False(result.IsBalanced, "Nhưng phải phát hiện lệch Nợ Có");
+            Assert.Equal(1500000m, result.TotalDebit);
+            Assert.Equal(1000000m, result.TotalCredit);
+            Assert.Equal(500000m, result.Difference);
+            Assert.Single(result.Warnings);
+        }
+
+        [Fact]
+        public void OpeningBalance_WhenBalanced_ShouldReturnSuccess()
+        {
+            var entries = new List<JournalEntryEntity>
+            {
+                new() { AccountId = "1111", Dbcr = 1, Amount = 2000000 },
+                new() { AccountId = "3311", Dbcr = -1, Amount = 2000000 }
+            };
+
+            var result = OpeningBalancePostingService.ValidateOpeningBalances(entries);
+
+            Assert.True(result.IsValid);
+            Assert.True(result.IsBalanced);
+            Assert.Equal(0m, result.Difference);
+            Assert.Empty(result.Errors);
+            Assert.Empty(result.Warnings);
+        }
+
+        [Fact]
+        public void VoucherPostingService_WhenVoucherUnbalanced_ShouldRejectPosting()
+        {
+            var voucher = new JournalVoucherEntity
+            {
+                VoucherNo = "PC0001",
+                VoucherDate = DateTime.Today,
+                Bookflag = true
+            };
+
+            // Lệch: Nợ 1.000.000, Có 500.000
+            voucher.JournalEntries.Add(new JournalEntryEntity { AccountId = "1111", Dbcr = 1, Amount = 1000000 });
+            voucher.JournalEntries.Add(new JournalEntryEntity { AccountId = "3311", Dbcr = -1, Amount = 500000 });
+
+            var postingService = new VoucherPostingService();
+            var result = postingService.PostVoucher(voucher);
+
+            Assert.False(result.Success);
+            Assert.Contains(result.Issues, i => i.Code == "UNBALANCED_ENTRIES");
+            Assert.Contains("chưa cân đối", result.ErrorMessage);
+        }
+
+        [Fact]
+        public void WarehousePostingGateway_SaveVoucher_WhenUnbalanced_ShouldReturnFalseWithoutTouchingDb()
+        {
+            // Thiết lập tham số phiếu nhập kho với chi tiết thiếu tài khoản kho
+            var p = new WarehouseVoucherSaveParams
+            {
+                VoucherNo = "NK_TEST_ERR",
+                VoucherDate = DateTime.Today,
+                VoucherType = "NM",
+                Bookflag = true,
+                InventoryAccountId = "", // Rỗng tài khoản kho -> validator chặn ngay
+                TotalAccountId = "3311",
+                Lines = new List<WarehouseVoucherLineItem>
+                {
+                    new()
+                    {
+                        MaterialId = "VT01",
+                        Quantity = 10,
+                        Price = 100000,
+                        Amount = 1000000
+                    }
+                }
+            };
+
+            bool ok = WarehousePostingGateway.SaveVoucher(p, out string errorMsg, out int voucherId);
+
+            Assert.False(ok);
+            Assert.True(voucherId == 0);
+            Assert.False(string.IsNullOrWhiteSpace(errorMsg));
+        }
     }
 }
