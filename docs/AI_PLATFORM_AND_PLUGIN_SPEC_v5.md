@@ -605,6 +605,7 @@ Màn hình plugin (vd Phiếu nhập mua)
 ### 8.6. Truy cập bảng plugin (`IPluginDbSession`)
 - Core cấp kết nối + phương ngữ + transaction. Plugin dùng SQL tham số hóa (`@p0`…) hoặc một dự án LLBLGen riêng của plugin cho bảng của nó (không đụng `DataAccess.llblgenproj` của Core).
 - Session **chặn** câu lệnh DDL/DML nhắm vào bảng không có tiền tố `Plg_<Key>_` của chính plugin (kiểm tra tên bảng trong câu lệnh; DDL chỉ cho phép trong `InstallAsync`/`UpgradeAsync`).
+> **Bổ sung 11/11/2026 (quyết định 7, Mục 14):** đường mặc định duy nhất là session generic (R26–R28 trong `docs/NEWACC_DEV_STANDARD.md`). Method raw SQL của `IPluginDbSession` (T1) được thay bằng CRUD generic ở task B1; project LLBLGen riêng của plugin chỉ là đường thoát hiểm khi query vượt khả năng session.
 
 ### 8.7. Quy trình cài / gỡ (Core điều phối — `PluginManagerService` trong `NewaccNet.Core/Plugins`)
 
@@ -749,7 +750,7 @@ Mỗi task ghi rõ **Được sửa** (danh sách đóng — ngoài danh sách l
 #### B1 — `PluginManagerService` + bảng `Sys_*` + plugin mẫu
 - `NewaccNet.Core/Plugins/` (mới): `PluginManagerService` (cài, nâng cấp, tạm tắt, gỡ sạch theo 8.7), `PluginDbSession` (guard tên bảng `Plg_<Key>_`, chặn `Sys_*`), `SysPluginRepository` (tự tạo `Sys_Plugin`, `Sys_PluginTable` bằng DDL 3 phương ngữ theo mẫu `DbDraftStore`), bộ chạy `PluginMigration`.
 - Plugin mẫu `NewaccNet.Plugin.Sample` có 2 bảng `Plg_Smp_*`, implement `IPluginSchema` + `IPluginLifecycle`.
-- **Được sửa:** `NewaccNet.Core/Plugins/**` (mới), `NewaccNet.Plugin.Sample/**` (mới), test mới, `NewaccNet.slnx`.
+- **Được sửa:** `NewaccNet.Core/Plugins/**` (mới), `NewaccNet.Plugin.Sample/**` (mới), `NewaccNet.Contracts/Plugins/IPluginServices.cs` (chỉ thêm method generic CRUD theo Quyết định 7 & R26), `NewaccNet.ArchitectureTests/**` (test mới + csproj), `NewaccNet.slnx`.
 - **KHÔNG:** sửa `PluginLoader`, `PluginHost`, plugin hiện có.
 - **Nghiệm thu:** test 10.2 trên Access (và SQL Server nếu có môi trường): cài → gỡ sạch → danh sách bảng/cột trùng khớp ban đầu; guard từ chối DROP bảng ngoài danh sách.
 
@@ -834,6 +835,7 @@ Task: **E1** CLI chỉ `Read` *(cần A2)* → **E2** CLI thêm `DraftWrite` →
 4. Gỡ sạch plugin: luôn xuất JSON; có quyền backup CSDL thì tự backup, không có thì bắt người dùng xác nhận đã sao lưu.
 5. Chưa làm model cục bộ trong đợt này; chỉ giữ gateway có thể thêm provider sau.
 6. Bảng hệ thống mới tự tạo bằng DDL (`Sys_*`), không qua `template.accdb`/LLBLGen.
+7. Session DB plugin: dùng session generic của Core (R26–R28 trong `docs/NEWACC_DEV_STANDARD.md`); CẤM raw SQL và code đặc thù DB trong plugin (chốt 11/11/2026).
 
 **Còn mở:**
 7. Có cho bật `AutoApplyThreshold` cho khách nào không, và ngưỡng nào? (chưa cần trước D2)

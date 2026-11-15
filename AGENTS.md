@@ -22,5 +22,8 @@
 - **Plugin - Self-cleaning:** Khi gỡ bỏ (Uninstall), plugin tự chịu trách nhiệm dọn dẹp các bảng của nó (`IPluginLifecycle`). Plugin Manager điều phối, cảnh báo người dùng và bảo vệ tuyệt đối các bảng Core.
 - **AI - Core Platform:** Core quản lý tập trung 1 cổng OpenRouter (API Key, Base URL, định tuyến Model, đếm token) và là chốt chặn kiểm toán (kiểm tra cân Nợ/Có của mọi bút toán AI đề xuất).
 - **AI - Plugin Skills:** Plugin không tạo API Key riêng; Plugin gọi nhờ hạ tầng AI của Core, cung cấp Prompt nghiệp vụ chuyên sâu và đăng ký các AI Tools mở rộng.
+- **Plugin - Database:** Bảng plugin CẤM qua LLBLGen; mọi truy cập qua session generic của Core, CẤM raw SQL và code đặc thù DB trong plugin (chi tiết R26–R28 trong `docs/NEWACC_DEV_STANDARD.md`).
 
 Tham khảo chi tiết tại `.ai_context/02_rules/csharp_rules.md`, `.ai_context/02_rules/report_rules.md` và `.ai_context/02_rules/plugin_and_ai_architecture_rules.md`.
+
+> **Điều phối nhiều AI:** đọc `docs/NEWACC_DEV_STANDARD.md` (rule R1–R28, backlog FIX-…, lộ trình P0–P5, checklist nộp task) trước khi nhận việc. Định hướng sản phẩm: miễn phí, license để sau.
