@@ -930,7 +930,7 @@ namespace NewaccNet.Wpf.AppSystem.AI
                 if (confirm != MessageBoxResult.Yes) return;
             }
 
-            var dbPath = GetEffectiveDbPath();
+            if (!TryGetEffectiveDbPath(out var dbPath)) return;
             lblCategoryBannerHint.Text = "⏳ Đang nạp dữ liệu vào CSDL...";
             lblOfficeStatus.Text = $"⏳ Đang nạp dữ liệu {_currentCategorySchema.DisplayName} vào CSDL...";
 
@@ -963,9 +963,33 @@ namespace NewaccNet.Wpf.AppSystem.AI
             if (!string.IsNullOrEmpty(_databasePath) && File.Exists(_databasePath)) return _databasePath;
             var cur = ConfigManager.Current.AccessFilePath;
             if (!string.IsNullOrEmpty(cur) && File.Exists(cur)) return cur;
-            var template = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "template.accdb");
-            if (File.Exists(template)) return template;
             return string.Empty;
+        }
+
+        private bool TryGetEffectiveDbPath(out string dbPath)
+        {
+            dbPath = GetEffectiveDbPath();
+            if (string.IsNullOrEmpty(dbPath))
+            {
+                var ask = MessageBox.Show(
+                    "Chưa cấu hình CSDL làm việc. Hãy chọn hoặc cấu hình CSDL trước khi đẩy dữ liệu.\n\nBạn có muốn mở cửa sổ Cấu hình CSDL ngay bây giờ không?",
+                    "Chưa cấu hình CSDL",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (ask == MessageBoxResult.Yes)
+                {
+                    var cfg = new DbConfigWindow { Owner = this };
+                    cfg.ShowDialog();
+                    dbPath = GetEffectiveDbPath();
+                }
+
+                if (string.IsNullOrEmpty(dbPath))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         // ==============================================================
@@ -1114,7 +1138,7 @@ namespace NewaccNet.Wpf.AppSystem.AI
                     return;
             }
 
-            string dbPath = GetEffectiveDbPath();
+            if (!TryGetEffectiveDbPath(out string dbPath)) return;
             var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
 
             MessageBox.Show(summary.FormatSummaryMessage("Khoản mục Chi phí"), "Kết quả nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1183,7 +1207,7 @@ namespace NewaccNet.Wpf.AppSystem.AI
                     return;
             }
 
-            string dbPath = GetEffectiveDbPath();
+            if (!TryGetEffectiveDbPath(out string dbPath)) return;
             var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
 
             MessageBox.Show(summary.FormatSummaryMessage("Nội dung Công nợ"), "Kết quả nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1252,7 +1276,7 @@ namespace NewaccNet.Wpf.AppSystem.AI
                     return;
             }
 
-            string dbPath = GetEffectiveDbPath();
+            if (!TryGetEffectiveDbPath(out string dbPath)) return;
             var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
 
             MessageBox.Show(summary.FormatSummaryMessage("Đối tượng Chi phí"), "Kết quả nạp CSDL", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -1297,7 +1321,7 @@ namespace NewaccNet.Wpf.AppSystem.AI
                 if (confirm != MessageBoxResult.Yes) return;
             }
 
-            var dbPath = GetEffectiveDbPath();
+            if (!TryGetEffectiveDbPath(out var dbPath)) return;
             lblOfficeStatus.Text = "⏳ Đang nạp dữ liệu vật tư vào CSDL...";
 
             var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
@@ -1344,7 +1368,7 @@ namespace NewaccNet.Wpf.AppSystem.AI
                 if (confirm != MessageBoxResult.Yes) return;
             }
 
-            var dbPath = GetEffectiveDbPath();
+            if (!TryGetEffectiveDbPath(out var dbPath)) return;
             lblOfficeStatus.Text = "⏳ Đang nạp dữ liệu đối tác vào CSDL...";
 
             var summary = await CategoryUpsertService.UpsertAsync(readResult, dbPath);
