@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>NewaccNet.Plugin.Sample</AssemblyName>
+    <RootNamespace>NewaccNet.Plugin.Sample</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NewaccNet.Contracts\NewaccNet.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
