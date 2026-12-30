@@ -241,7 +241,7 @@ namespace NewaccNet.Core.Data
 
     public static class DbConfigService
     {
-        // Khóa kiểm soát bí mật (Secret Salt) của tác giả Phạm Việt Cường
+        // Khóa kiểm soát bí mật (Secret Salt) của Newacc Group
         public const string SecretSalt = "PVCUONG#NEWACC70@2026$KEY";
         public const string RecordTierSalt = "PVCUONG#NEWACC2026$RECORD_TIER";
         public const int RecordMaskVal = 0xA75C31;

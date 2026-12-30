@@ -103,7 +103,7 @@
 
         <!-- Footer -->
         <Border Grid.Row="2" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="16,10">
-            <TextBlock Text="Bản quyền Tác giả Phạm Việt Cường • Thuật toán Tokenization &amp; MD5 Salt đồng bộ Google Sheet" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center"/>
+            <TextBlock Text="Bản quyền Newacc Group • Thuật toán Tokenization &amp; MD5 Salt đồng bộ Google Sheet" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center"/>
         </Border>
     </Grid>
 </Window>

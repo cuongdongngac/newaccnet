@@ -24,6 +24,6 @@
 - **AI - Plugin Skills:** Plugin không tạo API Key riêng; Plugin gọi nhờ hạ tầng AI của Core, cung cấp Prompt nghiệp vụ chuyên sâu và đăng ký các AI Tools mở rộng.
 - **Plugin - Database:** Bảng plugin CẤM qua LLBLGen; mọi truy cập qua session generic của Core, CẤM raw SQL và code đặc thù DB trong plugin (chi tiết R26–R28 trong `docs/NEWACC_DEV_STANDARD.md`).
 
-Tham khảo chi tiết tại `.ai_context/02_rules/csharp_rules.md`, `.ai_context/02_rules/report_rules.md` và `.ai_context/02_rules/plugin_and_ai_architecture_rules.md`.
+Tham khảo chi tiết tại `.ai_context/02_rules/csharp_rules.md`, `.ai_context/02_rules/report_rules.md`, `.ai_context/02_rules/plugin_and_ai_architecture_rules.md` và `.ai_context/02_rules/web_migration_readiness_rules.md` (chuẩn bị chuyển thể lên Web).
 
 > **Điều phối nhiều AI:** đọc `docs/NEWACC_DEV_STANDARD.md` (rule R1–R28, backlog FIX-…, lộ trình P0–P5, checklist nộp task) trước khi nhận việc. Định hướng sản phẩm: miễn phí, license để sau.

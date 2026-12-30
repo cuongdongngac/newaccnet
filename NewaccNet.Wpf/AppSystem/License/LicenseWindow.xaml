@@ -30,7 +30,7 @@
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="ĐĂNG KÝ BẢN QUYỀN PHẦN MỀM" FontSize="18" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock Text="Kích hoạt bản quyền chính thức từ tác giả Phạm Việt Cường" FontSize="12" Foreground="#E3F2FD" Margin="0,3,0,0"/>
+                    <TextBlock Text="Kích hoạt bản quyền chính thức từ Newacc Group" FontSize="12" Foreground="#E3F2FD" Margin="0,3,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>

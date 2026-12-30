@@ -53,8 +53,8 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0">
             <StackPanel Margin="20,15,20,10">
                 
-                <!-- Nhóm: Thông tin Tác giả & Bản quyền -->
-                <GroupBox Header="Thông tin Tác giả &amp; Liên hệ" Margin="0,0,0,12" Padding="12,10">
+                <!-- Nhóm: Thông tin Bản quyền & Liên hệ -->
+                <GroupBox Header="Thông tin Bản quyền &amp; Liên hệ" Margin="0,0,0,12" Padding="12,10">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="130"/>
@@ -67,9 +67,9 @@
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
 
-                        <!-- Tác giả -->
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="👤 Tác giả:" FontWeight="SemiBold" Margin="0,4" Foreground="#374151"/>
-                        <TextBlock Grid.Row="0" Grid.Column="1" Text="Phạm Việt Cường" FontWeight="Bold" FontSize="14" Foreground="#0F172A" Margin="0,4"/>
+                        <!-- Bản quyền -->
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="👤 Bản quyền:" FontWeight="SemiBold" Margin="0,4" Foreground="#374151"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="Newacc Group" FontWeight="Bold" FontSize="14" Foreground="#0F172A" Margin="0,4"/>
 
                         <!-- Số điện thoại / Zalo -->
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="📞 Điện thoại / Zalo:" FontWeight="SemiBold" Margin="0,6" Foreground="#374151"/>
@@ -108,7 +108,7 @@
                 </GroupBox>
 
                 <!-- Bản quyền -->
-                <TextBlock Text="© 2026 Phạm Việt Cường. Toàn bộ bản quyền phần mềm đã được bảo hộ." 
+                <TextBlock Text="© 2026 Newacc Group. Toàn bộ bản quyền phần mềm đã được bảo hộ." 
                            FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,4,0,0"/>
             </StackPanel>
         </ScrollViewer>

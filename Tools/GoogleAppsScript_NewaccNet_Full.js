@@ -1,7 +1,7 @@
 /**
  * =========================================================================================
  * GOOGLE APPS SCRIPT: HỆ THỐNG QUẢN LÝ BẢN QUYỀN NEWACCNET ERP THEO BẢN GHI JOURNALVOUCHER
- * Tác giả: Phạm Việt Cường
+ * Bản quyền: Newacc Group
  * =========================================================================================
  * 
  * Hướng dẫn cài đặt trên Google Sheet:

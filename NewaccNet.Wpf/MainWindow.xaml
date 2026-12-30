@@ -179,7 +179,7 @@
                             <dxb:BarButtonItem.SuperTip>
                                 <dx:SuperTip>
                                     <dx:SuperTipHeaderItem Content="Thông tin Phần mềm (About)"/>
-                                    <dx:SuperTipItem Content="Xem thông tin bản quyền tác giả Phạm Việt Cường, phiên bản và thông tin liên hệ."/>
+                                    <dx:SuperTipItem Content="Xem thông tin bản quyền Newacc Group, phiên bản và thông tin liên hệ."/>
                                 </dx:SuperTip>
                             </dxb:BarButtonItem.SuperTip>
                         </dxb:BarButtonItem>
@@ -589,7 +589,7 @@ Bao gồm liên kết tới loại hình tương ứng."/>
                             <dxb:BarButtonItem.SuperTip>
                                 <dx:SuperTip>
                                     <dx:SuperTipHeaderItem Content="Thông tin Phần mềm (About)"/>
-                                    <dx:SuperTipItem Content="Xem thông tin bản quyền tác giả Phạm Việt Cường, phiên bản và thông tin liên hệ."/>
+                                    <dx:SuperTipItem Content="Xem thông tin bản quyền Newacc Group, phiên bản và thông tin liên hệ."/>
                                 </dx:SuperTip>
                             </dxb:BarButtonItem.SuperTip>
                         </dxb:BarButtonItem>

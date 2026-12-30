@@ -17,7 +17,7 @@ namespace NewaccNet.Core.License
 
     public static class LicenseManager
     {
-        // Khóa bí mật nội bộ chỉ tác giả Phạm Việt Cường sở hữu
+        // Khóa bí mật nội bộ do Newacc Group quản lý
         private const string MasterSecretKey = "PVCUONG@NEWACCNET#2026$LICENSE!KEY_CONTROL_V1";
 
         public const int TrialVoucherLimit = 1000; // Giới hạn 1.000 chứng từ ở bản dùng thử

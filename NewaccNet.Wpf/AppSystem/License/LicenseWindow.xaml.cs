@@ -42,7 +42,7 @@ namespace NewaccNet.Wpf.AppSystem.License
                 Clipboard.SetText(txtMachineCode.Text);
                 ThemedMessageBox.Show(
                     "Thông báo",
-                    $"Đã sao chép mã máy: {txtMachineCode.Text}\n\nHãy gửi mã này qua Zalo: 0903210335 (Phạm Việt Cường) để nhận mã kích hoạt bản quyền.",
+                    $"Đã sao chép mã máy: {txtMachineCode.Text}\n\nHãy gửi mã này qua Zalo: 0903210335 (Newacc Group) để nhận mã kích hoạt bản quyền.",
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -68,7 +68,7 @@ namespace NewaccNet.Wpf.AppSystem.License
             string key = txtLicenseKey.Text?.Trim() ?? "";
             if (string.IsNullOrWhiteSpace(key))
             {
-                ThemedMessageBox.Show("Cảnh báo", "Vui lòng nhập mã kích hoạt bản quyền do tác giả cấp!", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ThemedMessageBox.Show("Cảnh báo", "Vui lòng nhập mã kích hoạt bản quyền do Newacc Group cấp!", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
